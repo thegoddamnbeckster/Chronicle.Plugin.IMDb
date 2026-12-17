@@ -62,15 +62,17 @@ internal sealed class ImdbIndexStore(string dataDir)
         var tmp = Path.Combine(dataDir, PointerFile + ".tmp");
         File.WriteAllText(tmp, Path.GetFileName(builtPath));
         File.Move(tmp, Path.Combine(dataDir, PointerFile), overwrite: true);
-        DeleteSuperseded();
+        DeleteSuperseded(keep: Path.GetFileName(builtPath));
     }
 
     /// <summary>Best-effort removal of every index file that isn't the live one, including
     /// half-built files left by a cancelled or crashed build. A file still open by a reader just
     /// stays until the next sync.</summary>
-    public void DeleteSuperseded()
+    public void DeleteSuperseded(string? keep = null)
     {
-        var current = CurrentPath is { } p ? Path.GetFileName(p) : null;
+        // The index just activated is named by the caller: reading it back from the pointer can fail for a moment (a virus scan
+        // holding the file), and a null there meant "keep nothing", deleting the index that had just been built.
+        var current = keep ?? (CurrentPath is { } p ? Path.GetFileName(p) : null);
         foreach (var file in Directory.EnumerateFiles(dataDir, "imdb-*.db*"))
         {
             var name = Path.GetFileName(file);
